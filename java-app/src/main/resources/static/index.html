@@ -1,0 +1,1634 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>FraudWatch — DL4J Fraud Detection</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<style>
+:root {
+  --bg: #08090e;
+  --bg2: #0e1017;
+  --surface: #13151f;
+  --surface2: #1a1d2b;
+  --border: #1e2235;
+  --border2: #252840;
+  --accent: #00d4ff;
+  --accent2: #0099cc;
+  --danger: #ff3b5c;
+  --danger2: #cc1a35;
+  --warn: #ffaa00;
+  --ok: #00e676;
+  --ok2: #00b85a;
+  --purple: #b06aff;
+  --text: #e8eaf0;
+  --muted: #5a6380;
+  --muted2: #8090b0;
+  --mono: 'JetBrains Mono', monospace;
+  --sans: 'Syne', sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html{scroll-behavior:smooth;}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);min-height:100vh;overflow-x:hidden;}
+
+/* SCANLINE EFFECT */
+body::after{content:'';position:fixed;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.03) 2px,rgba(0,0,0,0.03) 4px);pointer-events:none;z-index:9999;}
+
+/* GRID BG */
+body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(0,212,255,0.03) 1px,transparent 1px),linear-gradient(90deg,rgba(0,212,255,0.03) 1px,transparent 1px);background-size:32px 32px;pointer-events:none;z-index:0;}
+
+/* LOADER */
+.loader{position:fixed;inset:0;z-index:1000;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;transition:opacity 0.6s;}
+.loader.hide{opacity:0;pointer-events:none;}
+.loader-logo{font-family:var(--sans);font-size:36px;font-weight:800;letter-spacing:6px;color:var(--accent);text-shadow:0 0 40px rgba(0,212,255,0.5);}
+.loader-sub{font-family:var(--mono);font-size:11px;color:var(--muted);letter-spacing:2px;}
+.loader-bar{width:240px;height:1px;background:var(--border2);position:relative;overflow:hidden;}
+.loader-fill{position:absolute;left:0;top:0;height:100%;background:linear-gradient(90deg,var(--accent2),var(--accent));animation:loadfill 2s ease forwards;}
+@keyframes loadfill{from{width:0}to{width:100%}}
+
+/* HEADER */
+header{position:sticky;top:0;z-index:100;background:rgba(8,9,14,0.9);backdrop-filter:blur(20px);border-bottom:1px solid var(--border);padding:0 28px;display:flex;align-items:center;justify-content:space-between;height:56px;}
+.logo{display:flex;align-items:center;gap:14px;}
+.logo-icon{width:34px;height:34px;border-radius:8px;background:linear-gradient(135deg,var(--accent2),var(--accent));display:flex;align-items:center;justify-content:center;font-size:17px;box-shadow:0 0 20px rgba(0,212,255,0.3);}
+.logo-text{font-family:var(--sans);font-size:16px;font-weight:800;letter-spacing:3px;color:var(--text);}
+.logo-sub{font-size:10px;color:var(--muted);font-family:var(--mono);letter-spacing:1px;}
+.header-right{display:flex;align-items:center;gap:10px;}
+.badge{padding:3px 9px;border-radius:4px;font-size:10px;font-family:var(--mono);font-weight:700;letter-spacing:1px;}
+.b-dl4j{background:rgba(0,212,255,0.08);color:var(--accent);border:1px solid rgba(0,212,255,0.2);}
+.b-live{background:rgba(0,230,118,0.08);color:var(--ok);border:1px solid rgba(0,230,118,0.2);display:flex;align-items:center;gap:5px;}
+.b-live::before{content:'';width:5px;height:5px;border-radius:50%;background:var(--ok);animation:blink 1.2s infinite;}
+@keyframes blink{0%,100%{opacity:1;}50%{opacity:0.3;}}
+.b-api-status{font-family:var(--mono);font-size:10px;padding:3px 9px;border-radius:4px;border:1px solid;}
+.b-api-ok{background:rgba(0,230,118,0.08);color:var(--ok);border-color:rgba(0,230,118,0.2);}
+.b-api-off{background:rgba(255,59,92,0.08);color:var(--danger);border-color:rgba(255,59,92,0.2);}
+
+/* TABS NAV */
+.tab-nav{display:flex;align-items:center;gap:2px;padding:4px;background:var(--surface);border-radius:8px;}
+.tab-btn{padding:6px 16px;border-radius:6px;border:none;cursor:pointer;font-family:var(--mono);font-size:11px;font-weight:700;letter-spacing:0.5px;transition:all 0.2s;background:transparent;color:var(--muted);}
+.tab-btn.active{background:var(--accent);color:#000;}
+.tab-btn:hover:not(.active){color:var(--text);}
+
+/* MAIN */
+main{position:relative;z-index:1;padding:20px 28px;max-width:1500px;margin:0 auto;}
+
+/* STATS ROW */
+.stats-row{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-bottom:20px;}
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px 18px;cursor:pointer;transition:all 0.2s;position:relative;overflow:hidden;}
+.stat-card:hover{border-color:var(--border2);transform:translateY(-1px);}
+.stat-card::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,var(--accent),transparent);opacity:0;transition:opacity 0.3s;}
+.stat-card:hover::before{opacity:1;}
+.stat-lbl{font-size:9px;color:var(--muted);font-family:var(--mono);letter-spacing:1.5px;margin-bottom:8px;text-transform:uppercase;}
+.stat-val{font-family:var(--mono);font-size:24px;font-weight:700;line-height:1;}
+.stat-sub{font-size:10px;color:var(--muted);margin-top:4px;font-family:var(--mono);}
+.c-ok{color:var(--ok);}
+.c-danger{color:var(--danger);}
+.c-warn{color:var(--warn);}
+.c-accent{color:var(--accent);}
+.c-purple{color:var(--purple);}
+
+/* TAB PANELS */
+.tab-panel{display:none;}
+.tab-panel.active{display:block;}
+
+/* ─── TAB 1: PREDICT ─── */
+.predict-layout{display:grid;grid-template-columns:420px 1fr;gap:16px;}
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden;}
+.panel-hd{padding:12px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;}
+.panel-title{font-size:12px;font-family:var(--mono);font-weight:700;letter-spacing:1px;color:var(--accent);}
+.panel-bd{padding:16px 18px;}
+
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.field{display:flex;flex-direction:column;gap:5px;}
+.field label{font-size:10px;color:var(--muted);font-family:var(--mono);letter-spacing:0.5px;}
+.field input,.field select{background:var(--bg2);border:1px solid var(--border);border-radius:6px;color:var(--text);font-family:var(--mono);font-size:12px;padding:8px 11px;outline:none;transition:border-color 0.2s;}
+.field input:focus,.field select:focus{border-color:var(--accent);}
+.field select option{background:var(--bg2);}
+.field-full{grid-column:1/-1;}
+.form-btns{display:flex;gap:8px;margin-top:8px;}
+.btn{flex:1;padding:10px;border-radius:7px;border:none;cursor:pointer;font-family:var(--mono);font-size:11px;font-weight:700;letter-spacing:1px;transition:all 0.2s;}
+.btn-ok{background:rgba(0,230,118,0.1);color:var(--ok);border:1px solid rgba(0,230,118,0.25);}
+.btn-ok:hover{background:rgba(0,230,118,0.2);}
+.btn-fraud{background:rgba(255,59,92,0.1);color:var(--danger);border:1px solid rgba(255,59,92,0.25);}
+.btn-fraud:hover{background:rgba(255,59,92,0.2);}
+.btn-accent{background:rgba(0,212,255,0.1);color:var(--accent);border:1px solid rgba(0,212,255,0.25);}
+.btn-accent:hover{background:rgba(0,212,255,0.2);}
+.btn:disabled{opacity:0.35;cursor:not-allowed;}
+
+/* THINKING */
+.thinking{display:none;align-items:center;gap:8px;margin-top:10px;padding:8px 12px;border-radius:6px;background:rgba(0,212,255,0.05);border:1px solid rgba(0,212,255,0.15);font-family:var(--mono);font-size:11px;color:var(--muted);}
+.thinking.show{display:flex;}
+.dots span{animation:dotblink 1.2s infinite;} .dots span:nth-child(2){animation-delay:.2s;} .dots span:nth-child(3){animation-delay:.4s;}
+@keyframes dotblink{0%,100%{opacity:.2;}50%{opacity:1;}}
+
+/* RESULT PANEL */
+.result-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;height:320px;color:var(--muted);font-family:var(--mono);font-size:12px;gap:10px;}
+.result-empty-icon{font-size:40px;opacity:0.2;}
+.result-content{display:none;}
+.result-content.show{display:block;}
+
+/* VERDICT BANNER */
+.verdict-banner{padding:14px 18px;border-radius:8px;display:flex;align-items:center;gap:12px;margin-bottom:16px;}
+.verdict-banner.fraud{background:rgba(255,59,92,0.08);border:1px solid rgba(255,59,92,0.3);}
+.verdict-banner.safe{background:rgba(0,230,118,0.06);border:1px solid rgba(0,230,118,0.2);}
+.verdict-icon{font-size:28px;}
+.verdict-text{flex:1;}
+.verdict-main{font-size:16px;font-weight:700;font-family:var(--mono);}
+.verdict-sub{font-size:11px;color:var(--muted);margin-top:2px;}
+.risk-badge{padding:6px 14px;border-radius:6px;font-family:var(--mono);font-size:12px;font-weight:700;letter-spacing:1px;}
+.risk-CRITICAL{background:rgba(255,59,92,0.15);color:var(--danger);border:1px solid rgba(255,59,92,0.3);}
+.risk-HIGH{background:rgba(255,100,50,0.12);color:#ff6432;border:1px solid rgba(255,100,50,0.25);}
+.risk-MEDIUM{background:rgba(255,170,0,0.1);color:var(--warn);border:1px solid rgba(255,170,0,0.25);}
+.risk-LOW{background:rgba(0,230,118,0.08);color:var(--ok);border:1px solid rgba(0,230,118,0.2);}
+
+/* SCORE BARS */
+.score-section{margin-bottom:14px;}
+.score-label{display:flex;justify-content:space-between;font-family:var(--mono);font-size:11px;margin-bottom:5px;}
+.score-label span:first-child{color:var(--muted);}
+.score-track{height:6px;background:var(--bg2);border-radius:3px;overflow:hidden;}
+.score-fill{height:100%;border-radius:3px;transition:width 0.8s ease;}
+
+/* PROB BARS */
+.prob-grid{display:flex;flex-direction:column;gap:7px;margin-bottom:14px;}
+.prob-row{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:11px;}
+.prob-name{width:140px;color:var(--muted2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.prob-track{flex:1;height:5px;background:var(--bg2);border-radius:3px;overflow:hidden;}
+.prob-fill{height:100%;border-radius:3px;background:var(--purple);transition:width 0.6s ease;}
+.prob-val{width:40px;text-align:right;color:var(--text);}
+
+/* SIGNALS */
+.signals{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;}
+.signal-tag{padding:4px 10px;border-radius:4px;font-family:var(--mono);font-size:10px;font-weight:700;}
+.signal-warn{background:rgba(255,170,0,0.1);color:var(--warn);border:1px solid rgba(255,170,0,0.2);}
+.signal-ok{background:rgba(0,230,118,0.08);color:var(--ok);border:1px solid rgba(0,230,118,0.15);}
+
+/* DETAIL ROWS */
+.detail-rows{display:flex;flex-direction:column;gap:0;}
+.detail-row{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid var(--border);}
+.detail-row:last-child{border:none;}
+.dk{font-size:11px;color:var(--muted);font-family:var(--mono);}
+.dv{font-size:12px;font-family:var(--mono);font-weight:700;}
+
+/* ─── TAB 2: CSV BATCH ─── */
+.csv-layout{display:grid;grid-template-columns:300px 1fr;gap:16px;}
+.csv-controls{display:flex;flex-direction:column;gap:12px;}
+.upload-zone{border:2px dashed var(--border2);border-radius:10px;padding:28px 20px;text-align:center;cursor:pointer;transition:all 0.2s;}
+.upload-zone:hover,.upload-zone.drag{border-color:var(--accent);background:rgba(0,212,255,0.03);}
+.upload-zone input{display:none;}
+.upload-icon{font-size:32px;margin-bottom:8px;opacity:0.5;}
+.upload-txt{font-family:var(--mono);font-size:11px;color:var(--muted);line-height:1.7;}
+.upload-txt strong{color:var(--accent);}
+.speed-control{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px;}
+.speed-lbl{font-family:var(--mono);font-size:10px;color:var(--muted);letter-spacing:1px;margin-bottom:8px;}
+.speed-slider{width:100%;accent-color:var(--accent);cursor:pointer;}
+.speed-val{font-family:var(--mono);font-size:12px;color:var(--accent);text-align:center;margin-top:4px;}
+.csv-progress{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px;}
+.progress-bar{height:4px;background:var(--bg2);border-radius:2px;overflow:hidden;margin-top:8px;}
+.progress-fill{height:100%;background:linear-gradient(90deg,var(--accent2),var(--accent));border-radius:2px;transition:width 0.3s;}
+/* CSV TABLE */
+.csv-table-wrap{overflow:auto;max-height:calc(100vh - 260px);}
+table.batch-table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:11px;}
+.batch-table th{padding:9px 12px;text-align:left;color:var(--muted);font-weight:700;letter-spacing:0.5px;border-bottom:1px solid var(--border);background:var(--bg2);position:sticky;top:0;}
+.batch-table td{padding:8px 12px;border-bottom:1px solid var(--border);color:var(--text);}
+.batch-table tr:hover td{background:rgba(255,255,255,0.02);}
+.batch-table tr.fraud-row td{background:rgba(255,59,92,0.04);}
+.batch-table tr.new-row{animation:rowIn 0.3s ease;}
+@keyframes rowIn{from{opacity:0;transform:translateX(-8px);}to{opacity:1;transform:translateX(0);}}
+
+/* ─── TAB 3: STREAM ─── */
+.stream-layout{display:grid;grid-template-columns:1fr 360px;gap:16px;}
+.stream-table-wrap{overflow:auto;max-height:calc(100vh - 220px);}
+table.stream-table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:11px;}
+.stream-table th{padding:9px 14px;text-align:left;color:var(--muted);letter-spacing:0.5px;border-bottom:1px solid var(--border);background:var(--bg2);position:sticky;top:0;font-weight:700;}
+.stream-table td{padding:8px 14px;border-bottom:1px solid rgba(30,34,53,0.8);}
+.stream-table tr:hover td{background:rgba(255,255,255,0.015);}
+.stream-table .fraud-row td:first-child{border-left:2px solid var(--danger);}
+.stream-table .safe-row td:first-child{border-left:2px solid rgba(0,230,118,0.3);}
+.stream-table tr.new-in{animation:rowIn 0.3s ease;}
+
+/* RIGHT SIDE STREAM */
+.stream-right{display:flex;flex-direction:column;gap:12px;}
+.mini-chart{height:72px;display:flex;align-items:flex-end;gap:2px;padding:0 2px;}
+.bar{flex:1;border-radius:1px 1px 0 0;transition:height 0.3s;}
+.bar.safe{background:rgba(0,230,118,0.4);}
+.bar.risk{background:rgba(255,59,92,0.7);}
+
+/* SCORE RING */
+.ring-wrap{position:relative;width:100px;height:100px;margin:0 auto;}
+.ring-wrap svg{transform:rotate(-90deg);}
+.ring-label{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;}
+.ring-num{font-family:var(--mono);font-size:22px;font-weight:700;}
+.ring-sub{font-size:9px;color:var(--muted);font-family:var(--mono);}
+
+/* CODE PANEL */
+.code-tabs{display:flex;gap:0;border-bottom:1px solid var(--border);}
+.code-tab{padding:9px 16px;font-family:var(--mono);font-size:10px;letter-spacing:0.5px;cursor:pointer;color:var(--muted);border-bottom:2px solid transparent;transition:all 0.2s;}
+.code-tab.active{color:var(--accent);border-bottom-color:var(--accent);}
+.code-block{background:var(--bg);padding:14px;font-family:var(--mono);font-size:10px;line-height:1.75;overflow-x:auto;max-height:200px;overflow-y:auto;}
+.kw{color:#cc99ff;}.cls{color:#79c0ff;}.str{color:#a5d6ff;}.cmt{color:#4a6080;font-style:italic;}
+.num{color:#f2cc60;}.fn{color:#d2a8ff;}.ann{color:#ffa657;}
+
+/* POPUP */
+.popup-overlay{position:fixed;inset:0;z-index:500;background:rgba(0,0,0,0.6);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity 0.2s;}
+.popup-overlay.show{opacity:1;pointer-events:all;}
+.popup-box{background:var(--surface);border:1px solid var(--border2);border-radius:14px;width:580px;max-width:92vw;max-height:80vh;display:flex;flex-direction:column;box-shadow:0 24px 80px rgba(0,0,0,0.5);transform:translateY(10px);transition:transform 0.2s;}
+.popup-overlay.show .popup-box{transform:translateY(0);}
+.popup-head{padding:14px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;}
+.popup-title{font-family:var(--mono);font-size:12px;font-weight:700;color:var(--accent);}
+.popup-close{width:26px;height:26px;border-radius:5px;border:1px solid var(--border);background:var(--bg2);cursor:pointer;color:var(--muted);font-size:13px;display:flex;align-items:center;justify-content:center;}
+.popup-close:hover{background:var(--border);}
+.popup-body{padding:16px 18px;overflow-y:auto;}
+.popup-list{display:flex;flex-direction:column;gap:5px;max-height:340px;overflow-y:auto;margin-top:10px;}
+.popup-tx{display:grid;grid-template-columns:8px 1fr auto auto;align-items:center;gap:10px;padding:8px 12px;border-radius:7px;border:1px solid var(--border);font-family:var(--mono);font-size:11px;}
+.popup-tx.safe{background:rgba(0,230,118,0.03);}
+.popup-tx.fraud{background:rgba(255,59,92,0.05);}
+.dot{width:6px;height:6px;border-radius:50%;}
+.dot.safe{background:var(--ok);}
+.dot.fraud{background:var(--danger);}
+
+/* SCROLLBAR */
+::-webkit-scrollbar{width:5px;height:5px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px;}
+
+/* UTILS */
+.mt8{margin-top:8px;} .mt12{margin-top:12px;} .mt16{margin-top:16px;}
+.flex-between{display:flex;justify-content:space-between;align-items:center;}
+.mono-sm{font-family:var(--mono);font-size:11px;color:var(--muted);}
+</style>
+</head>
+<body>
+
+<!-- LOADER -->
+<div class="loader" id="loader">
+  <div class="loader-logo">FRAUDWATCH</div>
+  <div class="loader-sub">Deeplearning4j · Spring Boot · ND4J</div>
+  <div class="loader-bar"><div class="loader-fill"></div></div>
+</div>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">
+    <div class="logo-icon">🛡</div>
+    <div>
+      <div class="logo-text">FRAUDWATCH</div>
+      <div class="logo-sub">powered by Deeplearning4j</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <span class="badge b-dl4j">DL4J</span>
+    <span class="badge b-dl4j">ND4J</span>
+    <span class="badge b-dl4j">DataVec</span>
+    <span class="b-api-status" id="api-badge">⬤ API</span>
+    <span class="badge b-live">LIVE</span>
+    <div class="tab-nav">
+      <button class="tab-btn active" onclick="switchTab('predict')">⚡ PREDICT</button>
+      <button class="tab-btn" onclick="switchTab('batch')">📂 CSV BATCH</button>
+      <button class="tab-btn" onclick="switchTab('stream')">📡 STREAM</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- STATS -->
+  <div class="stats-row">
+    <div class="stat-card" onclick="openPopup('all')">
+      <div class="stat-lbl">TỔNG GIAO DỊCH</div>
+      <div class="stat-val c-accent" id="s-total">0</div>
+      <div class="stat-sub">phiên này</div>
+    </div>
+    <div class="stat-card" onclick="openPopup('normal')">
+      <div class="stat-lbl">BÌNH THƯỜNG</div>
+      <div class="stat-val c-ok" id="s-normal">0</div>
+      <div class="stat-sub" id="s-normal-pct">—</div>
+    </div>
+    <div class="stat-card" onclick="openPopup('fraud')">
+      <div class="stat-lbl">GIAN LẬN</div>
+      <div class="stat-val c-danger" id="s-fraud">0</div>
+      <div class="stat-sub" id="s-fraud-pct">—</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-lbl">AVG MLP SCORE</div>
+      <div class="stat-val c-warn" id="s-mlp">—</div>
+      <div class="stat-sub">binary prob</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-lbl">AVG AE MSE</div>
+      <div class="stat-val c-purple" id="s-mse">—</div>
+      <div class="stat-sub">reconstruction err</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-lbl">THROUGHPUT</div>
+      <div class="stat-val c-accent" id="s-tps">0.0</div>
+      <div class="stat-sub">tx/sec</div>
+    </div>
+  </div>
+
+  <!-- ═══ TAB: PREDICT ═══ -->
+  <div class="tab-panel active" id="tab-predict">
+    <div class="predict-layout">
+      <!-- FORM -->
+      <div class="panel">
+        <div class="panel-hd"><span class="panel-title">⚡ NHẬP GIAO DỊCH</span></div>
+        <div class="panel-bd">
+          <!-- Section labels -->
+          <style>
+            .form-section-label{grid-column:1/-1;font-size:9px;letter-spacing:2px;color:var(--muted);
+              border-bottom:1px solid var(--border);padding-bottom:4px;margin-top:4px;font-family:var(--mono);}
+          </style>
+          <div class="form-grid">
+
+            <!-- ── TRANSACTION ── -->
+            <div class="form-section-label">GIAO DỊCH</div>
+            <div class="field">
+              <label>SỐ TIỀN (VNĐ)</label>
+              <input id="p-amount" type="number" value="500000"/>
+            </div>
+            <div class="field">
+              <label>SPENDING DEVIATION σ</label>
+              <input id="p-dev" type="number" step="0.1" value="1.0"/>
+            </div>
+            <div class="field">
+              <label>GIỜ GIAO DỊCH (0–23)</label>
+              <input id="p-hour" type="number" value="14" min="0" max="23"/>
+            </div>
+            <div class="field">
+              <label>THỜI GIAN TỪ GD TRƯỚC (s)</label>
+              <input id="p-since" type="number" value="3600"/>
+            </div>
+
+            <!-- ── MERCHANT ── -->
+            <div class="form-section-label">MERCHANT</div>
+            <div class="field">
+              <label>DANH MỤC</label>
+              <select id="p-merchant">
+                <option value="grocery">Grocery</option>
+                <option value="entertainment">Entertainment</option>
+                <option value="travel">Travel</option>
+                <option value="retail">Retail</option>
+                <option value="online">Online</option>
+                <option value="crypto">Crypto ⚠️</option>
+                <option value="gaming">Gaming</option>
+                <option value="electronics">Electronics</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>MỨC RỦI RO</label>
+              <select id="p-merchant-risk">
+                <option value="low_risk">Low Risk</option>
+                <option value="medium_risk">Medium Risk</option>
+                <option value="high_risk">High Risk ⚠️</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>VS LỊCH SỬ</label>
+              <select id="p-merchant-history">
+                <option value="frequent_category">Frequent (bình thường)</option>
+                <option value="occasional_category">Occasional</option>
+                <option value="new_category">New category</option>
+                <option value="suspicious_category">Suspicious ⚠️</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>VỊ TRÍ MERCHANT</label>
+              <select id="p-merchant-loc">
+                <option value="home_city">Home city</option>
+                <option value="domestic">Domestic</option>
+                <option value="foreign">Foreign ⚠️</option>
+              </select>
+            </div>
+
+            <!-- ── GEO ── -->
+            <div class="form-section-label">GEO & THIẾT BỊ</div>
+            <div class="field">
+              <label>GEO VELOCITY (km/h)</label>
+              <input id="p-geo-vel" type="number" value="1.3" step="0.1"/>
+            </div>
+            <div class="field">
+              <label>GEO DISTANCE (km)</label>
+              <input id="p-geo-dist" type="number" value="4.3" step="0.1"/>
+            </div>
+            <div class="field">
+              <label>QUỐC GIA</label>
+              <select id="p-country">
+                <option value="same_country">Same country</option>
+                <option value="frequent_travel_country">Frequent travel</option>
+                <option value="new_country">New country ⚠️</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>IP TYPE</label>
+              <select id="p-ip">
+                <option value="residential">Residential</option>
+                <option value="corporate">Corporate</option>
+                <option value="datacenter_hosting">Datacenter</option>
+                <option value="vpn_proxy">VPN ⚠️</option>
+                <option value="tor">Tor ⚠️</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>DEVICE FINGERPRINT</label>
+              <select id="p-device-fp">
+                <option value="known_device">Known device</option>
+                <option value="new_device">New device</option>
+                <option value="suspicious_device">Suspicious ⚠️</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>MẠNG</label>
+              <select id="p-network">
+                <option value="wifi">WiFi</option>
+                <option value="mobile_4g">4G</option>
+                <option value="mobile_5g">5G</option>
+                <option value="corporate">Corporate</option>
+                <option value="vpn">VPN ⚠️</option>
+                <option value="tor">Tor ⚠️</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>THIẾT BỊ</label>
+              <select id="p-device">
+                <option value="mobile">Mobile</option>
+                <option value="desktop">Desktop</option>
+                <option value="tablet">Tablet</option>
+                <option value="atm">ATM</option>
+              </select>
+            </div>
+
+            <!-- ── AUTH ── -->
+            <div class="form-section-label">XÁC THỰC & THANH TOÁN</div>
+            <div class="field">
+              <label>CVV STATUS</label>
+              <select id="p-cvv">
+                <option value="cvv2_match">CVV Match ✓</option>
+                <option value="icvv_match">iCVV Match</option>
+                <option value="cvv_mismatch">Mismatch ⚠️</option>
+                <option value="no_cvv">No CVV ⚠️</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>3DS AUTH</label>
+              <select id="p-3ds">
+                <option value="frictionless_pass">Frictionless Pass ✓</option>
+                <option value="challenge_pass">Challenge Pass</option>
+                <option value="challenge_fail">Challenge Fail ⚠️</option>
+                <option value="not_attempted">Not Attempted ⚠️</option>
+                <option value="bypassed">Bypassed ⚠️</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>TOKENIZATION</label>
+              <select id="p-token">
+                <option value="emv_chip_token">EMV Chip Token ✓</option>
+                <option value="issuer_token">Issuer Token</option>
+                <option value="raw_pan_online">Raw PAN ⚠️</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>CARD PRESENT</label>
+              <select id="p-card-present">
+                <option value="card_present_swipe">Card Present (Swipe)</option>
+                <option value="card_present_chip">Card Present (Chip)</option>
+                <option value="cnp_online">CNP Online ⚠️</option>
+                <option value="cnp_moto">CNP MOTO ⚠️</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>XÁC THỰC</label>
+              <select id="p-auth">
+                <option value="biometric">Biometric ✓</option>
+                <option value="otp">OTP</option>
+                <option value="pin">PIN</option>
+                <option value="password">Password</option>
+                <option value="none">None ⚠️</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>FAILED ATTEMPTS</label>
+              <input id="p-failed" type="number" value="0" min="0" max="10"/>
+            </div>
+
+            <!-- ── ACCOUNT ── -->
+            <div class="form-section-label">TÀI KHOẢN & HÀNH VI</div>
+            <div class="field">
+              <label>TUỔI TÀI KHOẢN (ngày)</label>
+              <input id="p-age" type="number" value="365"/>
+            </div>
+            <div class="field">
+              <label>CHARGEBACK COUNT</label>
+              <input id="p-chargeback" type="number" value="0" min="0"/>
+            </div>
+            <div class="field">
+              <label>CARDS ON DEVICE 30d</label>
+              <input id="p-cards" type="number" value="1" min="1"/>
+            </div>
+            <div class="field">
+              <label>VELOCITY 1H</label>
+              <select id="p-velocity">
+                <option value="within_normal">Normal</option>
+                <option value="elevated_velocity">Elevated</option>
+                <option value="high_velocity">High</option>
+                <option value="very_high_velocity">Very High ⚠️</option>
+                <option value="bot_like_velocity">Bot-like ⚠️</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>CREDENTIAL CHANGE</label>
+              <select id="p-cred">
+                <option value="no_recent_change">No change</option>
+                <option value="recent_password_change">Recent change</option>
+                <option value="very_recent_change">Very recent ⚠️</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>SHIPPING SPEED</label>
+              <select id="p-ship">
+                <option value="standard">Standard</option>
+                <option value="same_day">Same day</option>
+                <option value="overnight">Overnight ⚠️</option>
+                <option value="digital_instant">Digital/Instant</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>SEGMENT</label>
+              <select id="p-segment">
+                <option value="A_established">A — Established</option>
+                <option value="B_regular">B — Regular</option>
+                <option value="C_new">C — New</option>
+                <option value="D_guest">D — Guest ⚠️</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>CUSTOMER TYPE</label>
+              <select id="p-customer-type">
+                <option value="customer_based">Customer Based</option>
+                <option value="business_based">Business Based</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-btns mt12">
+            <button class="btn btn-ok" onclick="predictTx(false)">✅ PHÂN TÍCH</button>
+            <button class="btn btn-fraud" onclick="predictTx(true)">🚨 INJECT FRAUD</button>
+          </div>
+          <div class="thinking" id="p-thinking">
+            <span>DL4J models đang inference</span>
+            <span class="dots"><span>.</span><span>.</span><span>.</span></span>
+          </div>
+        </div>
+
+        <!-- CODE PANEL -->
+        <div style="border-top:1px solid var(--border);">
+          <div class="code-tabs">
+            <div class="code-tab active" onclick="showCode('ae')">Autoencoder</div>
+            <div class="code-tab" onclick="showCode('mlp')">MLP</div>
+            <div class="code-tab" onclick="showCode('nd4j')">ND4J</div>
+            <div class="code-tab" onclick="showCode('api')">REST API</div>
+          </div>
+          <div id="code-ae" class="code-block">
+<span class="cmt">// Autoencoder — reconstruct → tính MSE</span>
+<span class="cls">INDArray</span> input = <span class="cls">Nd4j</span>.<span class="fn">create</span>(features);
+<span class="cls">INDArray</span> recon = autoencoderModel.<span class="fn">output</span>(input);
+<span class="cls">INDArray</span> diff  = input.<span class="fn">sub</span>(recon);
+<span class="kw">double</span> mse = diff.<span class="fn">mul</span>(diff).<span class="fn">meanNumber</span>().<span class="fn">doubleValue</span>();
+<span class="kw">boolean</span> fraud = mse > <span class="num">0.025</span>; <span class="cmt">// ae_threshold.txt</span>
+          </div>
+          <div id="code-mlp" class="code-block" style="display:none;">
+<span class="cmt">// MLP Binary — P(fraud | features)</span>
+<span class="cls">INDArray</span> out = mlpModel.<span class="fn">output</span>(input);
+<span class="kw">double</span> prob = out.<span class="fn">getDouble</span>(<span class="num">0</span>); <span class="cmt">// sigmoid output</span>
+<span class="kw">boolean</span> fraud = prob > <span class="num">0.5</span>;
+<span class="cmt">// Ensemble: mlpFraud || aeFraud</span>
+          </div>
+          <div id="code-nd4j" class="code-block" style="display:none;">
+<span class="cmt">// ND4J tensor ops</span>
+<span class="kw">double</span>[] raw = extractFeatures(request);
+<span class="kw">double</span>[] norm = normalize(raw, MEAN, STD);
+<span class="cls">INDArray</span> x = <span class="cls">Nd4j</span>.<span class="fn">create</span>(norm, <span class="kw">new int</span>[]{<span class="num">1</span>, norm.length});
+<span class="cmt">// x.shape() == [1, 31]</span>
+          </div>
+          <div id="code-api" class="code-block" style="display:none;">
+<span class="ann">@PostMapping</span>(<span class="str">"/api/predict"</span>)
+<span class="kw">public</span> Map predict(<span class="ann">@RequestBody</span> <span class="cls">TransactionRequest</span> req) {
+    <span class="kw">return</span> fraudDetectorService.<span class="fn">predict</span>(req);
+}
+<span class="ann">@GetMapping</span>(<span class="str">"/api/stats"</span>)
+<span class="kw">public</span> Map stats() { ... }
+          </div>
+        </div>
+      </div>
+
+      <!-- RESULT -->
+      <div class="panel">
+        <div class="panel-hd"><span class="panel-title">🔍 KẾT QUẢ PHÂN TÍCH</span></div>
+        <div class="panel-bd">
+          <div class="result-empty" id="p-empty">
+            <div class="result-empty-icon">🤖</div>
+            <div>Nhập thông tin giao dịch và nhấn PHÂN TÍCH</div>
+            <div style="font-size:10px;">Kết nối trực tiếp tới Spring Boot API localhost:8080</div>
+          </div>
+          <div class="result-content" id="p-result">
+            <!-- VERDICT -->
+            <div class="verdict-banner" id="p-verdict-banner">
+              <div class="verdict-icon" id="p-verdict-icon"></div>
+              <div class="verdict-text">
+                <div class="verdict-main" id="p-verdict-main"></div>
+                <div class="verdict-sub" id="p-verdict-sub"></div>
+              </div>
+              <div class="risk-badge" id="p-risk-badge"></div>
+            </div>
+
+            <!-- SCORES -->
+            <div class="score-section">
+              <div class="score-label"><span>MLP Score (P(fraud))</span><span id="p-mlp-val" class="c-accent">0%</span></div>
+              <div class="score-track"><div class="score-fill" id="p-mlp-bar" style="background:var(--accent);width:0%"></div></div>
+            </div>
+            <div class="score-section">
+              <div class="score-label"><span>Autoencoder MSE</span><span id="p-mse-val" class="c-purple">0</span></div>
+              <div class="score-track"><div class="score-fill" id="p-mse-bar" style="background:var(--purple);width:0%"></div></div>
+            </div>
+
+            <!-- FRAUD TYPE -->
+            <div class="flex-between mt12" style="margin-bottom:8px;">
+              <span class="mono-sm">FRAUD TYPE PROBABILITIES</span>
+              <span style="font-family:var(--mono);font-size:11px;color:var(--purple);" id="p-fraud-type"></span>
+            </div>
+            <div class="prob-grid" id="p-probs"></div>
+
+            <!-- ANOMALY SIGNALS -->
+            <div class="mono-sm mt12" style="margin-bottom:6px;">ANOMALY SIGNALS</div>
+            <div class="signals" id="p-signals"></div>
+
+            <!-- DETAILS -->
+            <div class="detail-rows">
+              <div class="detail-row"><span class="dk">Transaction ID</span><span class="dv c-accent" id="p-txid"></span></div>
+              <div class="detail-row"><span class="dk">Processing time</span><span class="dv" id="p-ms"></span></div>
+              <div class="detail-row"><span class="dk">Models used</span><span class="dv c-ok" id="p-models"></span></div>
+              <div class="detail-row"><span class="dk">AE Threshold</span><span class="dv" id="p-thresh"></span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ TAB: CSV BATCH ═══ -->
+  <div class="tab-panel" id="tab-batch">
+    <div class="csv-layout">
+      <div class="csv-controls">
+        <!-- UPLOAD -->
+        <div class="panel">
+          <div class="panel-hd"><span class="panel-title">📂 UPLOAD CSV</span></div>
+          <div class="panel-bd">
+            <label class="upload-zone" id="drop-zone">
+              <input type="file" id="csv-file" accept=".csv" onchange="loadCSVBatch(this)"/>
+              <div class="upload-icon">📁</div>
+              <div class="upload-txt">Kéo thả hoặc click để chọn<br/><strong>file CSV giao dịch</strong><br/>Hỗ trợ format CreditTransAct</div>
+            </label>
+            <div style="font-family:var(--mono);font-size:10px;color:var(--muted);margin-top:8px;line-height:1.7;">
+              Cột cần có: <span style="color:var(--accent);">transaction_amount</span> (tuỳ chọn: is_fraud, merchant_category, ip_address_type, cvv_match_status, geo_velocity_kmh, account_age_days, segment, ...)
+            </div>
+          </div>
+        </div>
+
+        <!-- SPEED -->
+        <div class="speed-control">
+          <div class="speed-lbl">TỐC ĐỘ PHÁT (ms/giao dịch)</div>
+          <input type="range" class="speed-slider" id="speed-slider" min="50" max="2000" value="400" oninput="updateSpeed()"/>
+          <div class="speed-val" id="speed-val">400ms / tx</div>
+        </div>
+
+        <!-- PROGRESS -->
+        <div class="csv-progress">
+          <div class="flex-between">
+            <span class="mono-sm">TIẾN ĐỘ</span>
+            <span class="mono-sm" id="csv-prog-txt">—</span>
+          </div>
+          <div class="progress-bar"><div class="progress-fill" id="csv-prog-bar" style="width:0%"></div></div>
+          <div class="mono-sm mt8" id="csv-status">Chưa có file</div>
+        </div>
+
+        <!-- BATCH CONTROLS -->
+        <div style="display:flex;gap:8px;">
+          <button class="btn btn-accent" id="csv-play-btn" onclick="csvPlay()" disabled>▶ PLAY</button>
+          <button class="btn" style="background:var(--surface2);color:var(--muted);border:1px solid var(--border);" onclick="csvStop()">⏹ STOP</button>
+        </div>
+
+        <!-- BATCH STATS -->
+        <div class="panel">
+          <div class="panel-bd">
+            <div class="detail-rows">
+              <div class="detail-row"><span class="dk">Đã xử lý</span><span class="dv c-accent" id="b-processed">0</span></div>
+              <div class="detail-row"><span class="dk">Fraud phát hiện</span><span class="dv c-danger" id="b-fraud">0</span></div>
+              <div class="detail-row"><span class="dk">Fraud rate</span><span class="dv c-warn" id="b-rate">—</span></div>
+              <div class="detail-row"><span class="dk">Avg MSE</span><span class="dv c-purple" id="b-mse">—</span></div>
+              <div class="detail-row"><span class="dk">Accuracy (nếu có nhãn)</span><span class="dv c-ok" id="b-accuracy">—</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- BATCH TABLE -->
+      <div class="panel" style="overflow:hidden;">
+        <div class="panel-hd">
+          <span class="panel-title">📋 KẾT QUẢ BATCH</span>
+          <span class="mono-sm" id="batch-count">0 rows</span>
+        </div>
+        <div class="csv-table-wrap">
+          <table class="batch-table">
+            <thead>
+              <tr>
+                <th>#</th><th>AMOUNT</th><th>MLP</th><th>AE MSE</th>
+                <th>FRAUD TYPE</th><th>RISK</th><th>PREDICT</th><th>ACTUAL</th><th>2713/2717</th>
+              </tr>
+            </thead>
+            <tbody id="batch-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ TAB: STREAM ═══ -->
+  <div class="tab-panel" id="tab-stream">
+    <div class="stream-layout">
+      <!-- STREAM TABLE -->
+      <div class="panel" style="overflow:hidden;">
+        <div class="panel-hd">
+          <span class="panel-title">📡 TRANSACTION LOG</span>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <span class="mono-sm" id="stream-total">0 records</span>
+            <button class="btn" style="padding:4px 12px;background:var(--surface2);color:var(--muted);border:1px solid var(--border);flex:none;" id="stream-pause-btn" onclick="toggleStream()">⏸ PAUSE</button>
+          </div>
+        </div>
+        <div class="stream-table-wrap">
+          <table class="stream-table">
+            <thead>
+              <tr>
+                <th>TX ID</th><th>AMOUNT</th><th>MLP</th><th>AE MSE</th>
+                <th>FRAUD TYPE</th><th>RISK</th><th>VERDICT</th><th>TIME</th>
+              </tr>
+            </thead>
+            <tbody id="stream-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- RIGHT SIDE -->
+      <div class="stream-right">
+        <!-- CHART -->
+        <div class="panel">
+          <div class="panel-hd"><span class="panel-title">📊 ANOMALY SCORE (20 GD)</span></div>
+          <div class="panel-bd" style="padding:12px 14px;">
+            <div class="mini-chart" id="stream-chart"></div>
+            <div class="flex-between mt8">
+              <span style="font-size:10px;font-family:var(--mono);color:var(--muted);"><span style="color:var(--ok);">■</span> SAFE &nbsp;<span style="color:var(--danger);">■</span> FRAUD</span>
+              <span style="font-size:10px;font-family:var(--mono);color:var(--muted);">threshold: 0.025</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- TRANSACTION DETAIL PANEL -->
+        <div class="panel" id="tx-detail-panel">
+          <div class="panel-hd">
+            <span class="panel-title" id="tx-detail-title">🔍 CHI TIẾT GIAO DỊCH</span>
+            <span style="font-family:var(--mono);font-size:9px;color:var(--muted);" id="tx-detail-hint">← click vào dòng</span>
+          </div>
+          <div class="panel-bd" id="tx-detail-body" style="padding:12px 14px;">
+            <!-- Empty state -->
+            <div id="tx-detail-empty" style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:220px;color:var(--muted);font-family:var(--mono);font-size:11px;gap:8px;text-align:center;">
+              <div style="font-size:32px;opacity:0.15;">🖱</div>
+              <div>Nhấn vào một dòng<br/>trong Transaction Log<br/>để xem chi tiết</div>
+            </div>
+            <!-- Detail content (hidden until row clicked) -->
+            <div id="tx-detail-content" style="display:none;">
+              <!-- Verdict strip -->
+              <div id="tx-detail-verdict" style="padding:8px 12px;border-radius:6px;display:flex;align-items:center;gap:10px;margin-bottom:12px;">
+                <span id="tx-dv-icon" style="font-size:20px;"></span>
+                <div style="flex:1;">
+                  <div id="tx-dv-main" style="font-family:var(--mono);font-size:12px;font-weight:700;"></div>
+                  <div id="tx-dv-id" style="font-family:var(--mono);font-size:9px;color:var(--muted);margin-top:1px;"></div>
+                </div>
+                <span id="tx-dv-risk" class="risk-badge" style="font-size:9px;padding:2px 8px;"></span>
+              </div>
+
+              <!-- Score ring + bars side by side -->
+              <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">
+                <div class="ring-wrap" style="flex-shrink:0;">
+                  <svg width="80" height="80" viewBox="0 0 100 100">
+                    <circle cx="50" cy="50" r="42" fill="none" stroke="#1e2235" stroke-width="8"/>
+                    <circle id="ring-arc" cx="50" cy="50" r="42" fill="none" stroke-width="8"
+                      stroke-linecap="round" stroke-dasharray="264" stroke-dashoffset="264"
+                      style="transition:stroke-dashoffset 0.8s ease,stroke 0.4s ease;"/>
+                  </svg>
+                  <div class="ring-label">
+                    <div class="ring-num" id="ring-score" style="font-size:16px;">—</div>
+                    <div class="ring-sub">ANOMALY</div>
+                  </div>
+                </div>
+                <div style="flex:1;display:flex;flex-direction:column;gap:6px;">
+                  <div>
+                    <div style="display:flex;justify-content:space-between;font-family:var(--mono);font-size:9px;color:var(--muted);margin-bottom:3px;">
+                      <span>MLP Score</span><span id="r-mlp" class="c-accent">—</span>
+                    </div>
+                    <div style="height:4px;background:var(--bg2);border-radius:2px;overflow:hidden;">
+                      <div id="r-mlp-bar" style="height:100%;border-radius:2px;background:var(--accent);width:0%;transition:width 0.7s ease;"></div>
+                    </div>
+                  </div>
+                  <div>
+                    <div style="display:flex;justify-content:space-between;font-family:var(--mono);font-size:9px;color:var(--muted);margin-bottom:3px;">
+                      <span>AE MSE</span><span id="r-mse" class="c-purple">—</span>
+                    </div>
+                    <div style="height:4px;background:var(--bg2);border-radius:2px;overflow:hidden;">
+                      <div id="r-mse-bar" style="height:100%;border-radius:2px;background:var(--purple);width:0%;transition:width 0.7s ease;"></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Detail rows -->
+              <div class="detail-rows" style="border-top:1px solid var(--border);padding-top:8px;">
+                <div class="detail-row"><span class="dk">Số tiền</span><span class="dv c-accent" id="tx-d-amount">—</span></div>
+                <div class="detail-row"><span class="dk">Fraud Type</span><span class="dv" id="r-type">—</span></div>
+                <div class="detail-row"><span class="dk">Merchant</span><span class="dv" id="tx-d-merchant">—</span></div>
+                <div class="detail-row"><span class="dk">Giờ GD</span><span class="dv" id="tx-d-hour">—</span></div>
+                <div class="detail-row"><span class="dk">Network</span><span class="dv" id="tx-d-network">—</span></div>
+                <div class="detail-row"><span class="dk">Auth</span><span class="dv" id="tx-d-auth">—</span></div>
+                <div class="detail-row"><span class="dk">Segment</span><span class="dv" id="tx-d-segment">—</span></div>
+                <div class="detail-row"><span class="dk">Processing</span><span class="dv" id="tx-d-ms">—</span></div>
+              </div>
+
+              <!-- Anomaly signals -->
+              <div style="margin-top:10px;">
+                <div style="font-family:var(--mono);font-size:9px;color:var(--muted);letter-spacing:1px;margin-bottom:5px;">ANOMALY SIGNALS</div>
+                <div id="tx-d-signals" style="display:flex;flex-wrap:wrap;gap:4px;"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ARCH -->
+        <div class="panel">
+          <div class="panel-hd"><span class="panel-title">🏗 PIPELINE</span></div>
+          <div class="panel-bd" style="font-family:var(--mono);font-size:10px;color:var(--muted);line-height:2;">
+            <span style="color:var(--accent);">Input</span> → <span style="color:var(--purple);">Normalize</span> → <span style="color:var(--warn);">ND4J INDArray</span><br/>
+            → <span style="color:var(--danger);">MLP</span> + <span style="color:var(--ok);">Autoencoder</span> + <span style="color:var(--purple);">Multiclass</span><br/>
+            → <span style="color:var(--accent);">Ensemble Vote</span> → <span style="color:var(--text);">Response</span>
+          </div>
+        </div>
+
+        <!-- MODEL STATUS -->
+        <div class="panel">
+          <div class="panel-hd"><span class="panel-title">🤖 MODEL STATUS</span></div>
+          <div class="panel-bd">
+            <div class="detail-rows">
+              <div class="detail-row"><span class="dk">MLP Binary</span><span class="dv" id="m-mlp">—</span></div>
+              <div class="detail-row"><span class="dk">Autoencoder</span><span class="dv" id="m-ae">—</span></div>
+              <div class="detail-row"><span class="dk">Multiclass</span><span class="dv" id="m-mc">—</span></div>
+              <div class="detail-row"><span class="dk">AE Threshold</span><span class="dv c-warn" id="m-thresh">—</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- POPUP -->
+<div class="popup-overlay" id="popup" onclick="if(event.target===this)closePopup()">
+  <div class="popup-box">
+    <div class="popup-head">
+      <span class="popup-title" id="popup-title">GIAO DỊCH</span>
+      <div class="popup-close" onclick="closePopup()">✕</div>
+    </div>
+    <div class="popup-body">
+      <div style="display:flex;align-items:center;gap:20px;margin-bottom:14px;">
+        <svg width="90" height="90" viewBox="0 0 90 90">
+          <circle cx="45" cy="45" r="36" fill="none" stroke="#1e2235" stroke-width="14"/>
+          <circle id="popup-donut-n" cx="45" cy="45" r="36" fill="none" stroke="#00e676" stroke-width="14"
+            stroke-dasharray="226" stroke-dashoffset="0" transform="rotate(-90 45 45)" style="transition:stroke-dashoffset .5s;"/>
+          <circle id="popup-donut-f" cx="45" cy="45" r="36" fill="none" stroke="#ff3b5c" stroke-width="14"
+            stroke-dasharray="226" stroke-dashoffset="226" transform="rotate(-90 45 45)" style="transition:all .5s;"/>
+          <text x="45" y="41" text-anchor="middle" font-family="monospace" font-size="12" font-weight="700" fill="#e8eaf0" id="popup-total">0</text>
+          <text x="45" y="54" text-anchor="middle" font-family="monospace" font-size="8" fill="#5a6380">TOTAL</text>
+        </svg>
+        <div style="font-family:var(--mono);font-size:12px;display:flex;flex-direction:column;gap:8px;">
+          <div><span style="color:var(--ok);">■</span> Bình thường: <strong id="popup-n">0</strong></div>
+          <div><span style="color:var(--danger);">■</span> Gian lận: <strong id="popup-f">0</strong></div>
+          <div><span style="color:var(--warn);">◆</span> Tỉ lệ fraud: <strong id="popup-r">0%</strong></div>
+        </div>
+      </div>
+      <div class="popup-list" id="popup-list"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = 'http://localhost:8080/api';
+
+// ─── STATE ────────────────────────────────────────────────────────
+let allTx = [];
+let streamInterval = null;
+let streamPaused = false;
+let csvRows = [], csvIdx = 0, csvTimer = null;
+let csvSpeed = 400;
+let batchResults = [];
+let mlpHistory = [], mseHistory = [];
+let streamChartData = [];
+
+// ─── INIT ─────────────────────────────────────────────────────────
+window.onload = async () => {
+  await sleep(2200);
+  document.getElementById('loader').classList.add('hide');
+  checkHealth();
+  startAutoStream();
+  for(let i=0;i<6;i++){await sleep(200);genAutoTx();}
+};
+
+// ─── HEALTH CHECK ─────────────────────────────────────────────────
+async function checkHealth() {
+  try {
+    const r = await fetch(API+'/model/info');
+    const d = await r.json();
+    const b = document.getElementById('api-badge');
+    b.textContent = '⬤ API CONNECTED';
+    b.className = 'b-api-status b-api-ok';
+    document.getElementById('m-mlp').innerHTML = d.mlp_loaded ? '<span style="color:var(--ok)">✅ loaded</span>' : '<span style="color:var(--danger)">❌ not found</span>';
+    document.getElementById('m-ae').innerHTML = d.autoencoder_loaded ? '<span style="color:var(--ok)">✅ loaded</span>' : '<span style="color:var(--danger)">❌ not found</span>';
+    document.getElementById('m-mc').innerHTML = d.multiclass_loaded ? '<span style="color:var(--ok)">✅ loaded</span>' : '<span style="color:var(--danger)">❌ not found</span>';
+    document.getElementById('m-thresh').textContent = d.ae_threshold ?? '0.077000';
+    window.AE_THRESHOLD = d.ae_threshold || 0.077000;
+  } catch {
+    const b = document.getElementById('api-badge');
+    b.textContent = '⬤ API OFFLINE (DEMO MODE)';
+    b.className = 'b-api-status b-api-off';
+    ['m-mlp','m-ae','m-mc'].forEach(id => {
+      document.getElementById(id).innerHTML = '<span style="color:var(--warn)">⚠ demo mode</span>';
+    });
+    document.getElementById('m-thresh').textContent = '0.077000';
+    window.AE_THRESHOLD = 0.077000;
+  }
+  setTimeout(checkHealth, 15000);
+}
+
+// ─── API CALL / FALLBACK ──────────────────────────────────────────
+async function callPredict(payload) {
+  try {
+    const r = await fetch(API+'/predict', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify(payload), signal: AbortSignal.timeout(15000)
+    });
+    const data = await r.json();
+    // Nếu backend trả về HTTP 4xx/5xx hoặc response có field "error"
+    if (!r.ok || data.error) {
+      console.error('[FraudWatch] API error:', data.error || r.status, '| payload:', JSON.stringify(payload));
+      return simulateResult(payload);
+    }
+    return data;
+  } catch(e) {
+    console.error('[FraudWatch] Fetch failed:', e.message);
+    return simulateResult(payload);
+  }
+}
+
+function simulateResult(p) {
+  const amt = p.amount || 0;
+  let mlp = 0.05 + Math.random()*0.1;
+  let mse = 0.004 + Math.random()*0.008;
+  if(amt > 50000000){ mlp+=0.4; mse+=0.02; }
+  if(p.networkType==='tor'){ mlp+=0.35; mse+=0.018; }
+  if(p.networkType==='vpn'){ mlp+=0.15; mse+=0.008; }
+  if(p.merchantCategory==='crypto'){ mlp+=0.25; mse+=0.012; }
+  if(p.authMethod==='none'){ mlp+=0.3; mse+=0.015; }
+  if(p.transactionHour<=4){ mlp+=0.2; mse+=0.01; }
+  mlp = Math.min(mlp,0.99); mse = Math.min(mse,0.12);
+  const fraud = mlp>0.5||mse>0.077000;
+  const types = ['Account-Takeover','Bot-Card-Testing','Card-Not-Present','Geo-Velocity','Normal'];
+  const probs = {}; let s=0;
+  types.forEach((t,i)=>{ const v=Math.random(); probs[t]=v; s+=v; });
+  Object.keys(probs).forEach(k=>probs[k]=+(probs[k]/s).toFixed(4));
+  const riskLevel = mlp>0.8?'CRITICAL':fraud?'HIGH':mlp>0.3?'MEDIUM':'LOW';
+  const reasons = [];
+  if(mlp>0.5) reasons.push(`MLP confidence: ${(mlp*100).toFixed(1)}%`);
+  if(mse>0.077000) reasons.push(`AE MSE: ${mse.toFixed(5)} > 0.077000`);
+  if(amt>50000000) reasons.push('Số tiền bất thường cao');
+  if(!reasons.length) reasons.push('Giao dịch bình thường');
+  return {
+    transaction_id:'SIM-'+Date.now(), is_fraud:fraud, risk_level:riskLevel,
+    mlp_score:+mlp.toFixed(4), autoencoder_mse:+mse.toFixed(5),
+    ae_threshold:0.077000, fraud_type:fraud?types[Math.floor(Math.random()*4)]:'Normal',
+    class_probs:probs, reasons, processing_ms:Math.floor(Math.random()*30+5),
+    models_used:['MLP','Autoencoder','MultiClass']
+  };
+}
+
+// ─── TAB SWITCHING ────────────────────────────────────────────────
+function switchTab(name) {
+  document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+  event.target.classList.add('active');
+}
+
+// ─── CODE TABS ────────────────────────────────────────────────────
+function showCode(name) {
+  ['ae','mlp','nd4j','api'].forEach(t=>{
+    document.getElementById('code-'+t).style.display=t===name?'block':'none';
+  });
+  document.querySelectorAll('.code-tab').forEach((el,i)=>{
+    el.classList.toggle('active',['ae','mlp','nd4j','api'][i]===name);
+  });
+}
+
+// ─── PREDICT TAB ─────────────────────────────────────────────────
+async function predictTx(forceField) {
+  // amount: form nhập VNĐ → Java tự convert ÷25000 sang USD khi normalize
+  const amtVnd = parseFloat(document.getElementById('p-amount').value)||0;
+  const hour = parseInt(document.getElementById('p-hour').value)||12;
+  const timeMap = h => h>=5&&h<12?'morning':h>=12&&h<17?'afternoon':h>=17&&h<21?'evening':h>=21?'night':'late_night';
+
+  // Tính bins tự động từ giá trị nhập
+  const geoVelVal  = parseFloat(document.getElementById('p-geo-vel').value)||1.3;
+  const geoDistVal = parseFloat(document.getElementById('p-geo-dist').value)||4.3;
+  const geoVBin    = geoVelVal<50?'normal':geoVelVal<200?'fast':geoVelVal<500?'very_fast':'extreme';
+  const geoDbin    = geoDistVal<10?'same_location':geoDistVal<50?'local_area':geoDistVal<200?'regional':geoDistVal<2000?'national':'international';
+
+  const payload = {
+    // ── Numeric (khớp 34 columns dataset) ──────────────────
+    amount:                         amtVnd,
+    spendingDeviationScore:         parseFloat(document.getElementById('p-dev').value)||1.0,
+    geoVelocityKmh:                 geoVelVal,
+    geoDistanceKm:                  geoDistVal,
+    sessionDurationSec:             300,
+    cardsOnDevice30d:               parseInt(document.getElementById('p-cards').value)||1,
+    failedAttemptsBeforeSuccess:    parseInt(document.getElementById('p-failed').value)||0,
+    accountAge:                     parseInt(document.getElementById('p-age').value)||365,
+    chargebackHistoryCount:         parseInt(document.getElementById('p-chargeback').value)||0,
+    transactionHour:                hour,
+    timeSinceLastTransaction:       parseFloat(document.getElementById('p-since').value)||3600,
+    // ── Categorical (đủ 20 fields, khớp tên column dataset) ─
+    merchantCategory:               document.getElementById('p-merchant').value,
+    merchantRiskScore:              document.getElementById('p-merchant-risk').value,
+    merchantCategoryVsHistory:      document.getElementById('p-merchant-history').value,
+    geoVelocityBin:                 geoVBin,
+    geoDistanceBin:                 geoDbin,
+    merchantLocation:               document.getElementById('p-merchant-loc').value,
+    countryConsistency:             document.getElementById('p-country').value,
+    ipAddressType:                  document.getElementById('p-ip').value,
+    deviceFingerPrintMatch:         document.getElementById('p-device-fp').value,
+    sessionDurationBin:             'normal',
+    networkCarrierType:             document.getElementById('p-network').value,
+    cvvMatchStatus:                 document.getElementById('p-cvv').value,
+    threeDsAuthResult:              document.getElementById('p-3ds').value,
+    tokenizationUsed:               document.getElementById('p-token').value,
+    transactionVelocity1h:          document.getElementById('p-velocity').value,
+    timeOfTransaction:              timeMap(hour),
+    accountCredentialChangeRecency: document.getElementById('p-cred').value,
+    cardPresentCnp:                 document.getElementById('p-card-present').value,
+    orderShippingSpeed:             document.getElementById('p-ship').value,
+    segment:                        document.getElementById('p-segment').value,
+    customerType:                   document.getElementById('p-customer-type').value,
+    // ── Device / Auth (extra) ────────────────────────────────
+    deviceType:                     document.getElementById('p-device').value,
+    networkType:                    document.getElementById('p-network').value,
+    authMethod:                     document.getElementById('p-auth').value,
+  };
+  if(forceField){
+    // INJECT FRAUD: ghi đè toàn bộ bằng pattern fraud điển hình
+    // → Tất cả indicators đều đỏ để demo AE + MLP cùng phát hiện
+    payload.amount              = 85000000;       // ~3,333 USD (very_high bin)
+    payload.spendingDeviationScore = 4.8;          // janh lệch cao
+    payload.geoVelocityKmh      = 850;             // impossible velocity
+    payload.geoDistanceKm       = 3500;            // international
+    payload.cardsOnDevice30d    = 7;
+    payload.failedAttemptsBeforeSuccess = 3;
+    payload.accountAge          = 12;              // new account
+    payload.chargebackHistoryCount = 4;
+    payload.transactionHour     = 2;               // 2am
+    payload.timeSinceLastTransaction = 45;         // rapid successive tx
+    payload.merchantCategory    = 'crypto';
+    payload.merchantRiskScore   = 'high_risk';
+    payload.merchantCategoryVsHistory = 'suspicious_category';
+    payload.geoVelocityBin      = 'extreme';
+    payload.geoDistanceBin      = 'international';
+    payload.merchantLocation    = 'foreign';
+    payload.countryConsistency  = 'new_country';
+    payload.ipAddressType       = 'tor';
+    payload.deviceFingerPrintMatch = 'suspicious_device';
+    payload.sessionDurationBin  = 'very_short';
+    payload.networkCarrierType  = 'tor';
+    payload.cvvMatchStatus      = 'cvv_mismatch';
+    payload.threeDsAuthResult   = 'not_attempted';
+    payload.tokenizationUsed    = 'raw_pan_online';
+    payload.transactionVelocity1h = 'bot_like_velocity';
+    payload.timeOfTransaction   = 'late_night';
+    payload.accountCredentialChangeRecency = 'very_recent_change';
+    payload.cardPresentCnp      = 'cnp_online';
+    payload.orderShippingSpeed  = 'overnight';
+    payload.segment             = 'D_guest';
+    payload.customerType        = 'business_based';
+    payload.networkType         = 'tor';
+    payload.authMethod          = 'none';
+  }
+
+  document.getElementById('p-thinking').classList.add('show');
+  document.querySelectorAll('#tab-predict .btn').forEach(b=>b.disabled=true);
+
+  const res = await callPredict(payload);
+
+  document.getElementById('p-thinking').classList.remove('show');
+  document.querySelectorAll('#tab-predict .btn').forEach(b=>b.disabled=false);
+
+  renderPredictResult(res, payload);
+  addToStream(res, payload);
+}
+
+function renderPredictResult(res, payload) {
+  document.getElementById('p-empty').style.display='none';
+  const rc = document.getElementById('p-result');
+  rc.classList.add('show');
+
+  // Verdict
+  const banner = document.getElementById('p-verdict-banner');
+  banner.className = 'verdict-banner '+(res.is_fraud?'fraud':'safe');
+  document.getElementById('p-verdict-icon').textContent = res.is_fraud?'🚨':'✅';
+  document.getElementById('p-verdict-main').textContent = res.is_fraud?'NGHI NGỜ GIAN LẬN':'GIAO DỊCH BÌNH THƯỜNG';
+  document.getElementById('p-verdict-main').style.color = res.is_fraud?'var(--danger)':'var(--ok)';
+  document.getElementById('p-verdict-sub').textContent = res.reasons?res.reasons.join(' · '):'';
+  const rb = document.getElementById('p-risk-badge');
+  const _rl = (res.risk_level && res.risk_level!=='undefined') ? res.risk_level : (res.is_fraud?'HIGH':'LOW');
+  rb.textContent = _rl;
+  rb.className = 'risk-badge risk-'+_rl;
+
+  // Score bars
+  const mlpPct = Math.round((res.mlp_score||0)*100);
+  document.getElementById('p-mlp-val').textContent = mlpPct+'%';
+  document.getElementById('p-mlp-bar').style.width = mlpPct+'%';
+  document.getElementById('p-mlp-bar').style.background = mlpPct>50?'var(--danger)':'var(--accent)';
+
+  const msePct = Math.min(Math.round((res.autoencoder_mse||0)/0.12*100),100);
+  document.getElementById('p-mse-val').textContent = (res.autoencoder_mse||0).toFixed(5);
+  document.getElementById('p-mse-bar').style.width = msePct+'%';
+  document.getElementById('p-mse-bar').style.background = (res.autoencoder_mse||0)>0.077000?'var(--danger)':'var(--purple)';
+
+  // Fraud type
+  document.getElementById('p-fraud-type').textContent = res.fraud_type||'Normal';
+  const probsEl = document.getElementById('p-probs');
+  probsEl.innerHTML='';
+  if(res.class_probs){
+    Object.entries(res.class_probs).sort((a,b)=>b[1]-a[1]).forEach(([k,v])=>{
+      const pct = Math.round(v*100);
+      probsEl.innerHTML += `<div class="prob-row">
+        <div class="prob-name">${k}</div>
+        <div class="prob-track"><div class="prob-fill" style="width:${pct}%"></div></div>
+        <div class="prob-val">${pct}%</div>
+      </div>`;
+    });
+  }
+
+  // Signals
+  const sigs = document.getElementById('p-signals');
+  sigs.innerHTML='';
+  (res.reasons||[]).forEach(r=>{
+    sigs.innerHTML += `<span class="signal-tag ${res.is_fraud?'signal-warn':'signal-ok'}">${r}</span>`;
+  });
+
+  // Details
+  document.getElementById('p-txid').textContent = res.transaction_id||'—';
+  document.getElementById('p-ms').textContent = (res.processing_ms||0)+'ms';
+  document.getElementById('p-models').textContent = (res.models_used||[]).join(' + ');
+  document.getElementById('p-thresh').textContent = res.ae_threshold||0.077000;
+}
+
+// ─── CSV BATCH ────────────────────────────────────────────────────
+function updateSpeed(){
+  csvSpeed = parseInt(document.getElementById('speed-slider').value);
+  document.getElementById('speed-val').textContent = csvSpeed+'ms / tx';
+}
+
+function loadCSVBatch_OLD(input){
+  const file = input.files[0]; if(!file)return;
+  document.getElementById('csv-status').textContent = 'Đang đọc file...';
+  Papa.parse(file,{
+    header:true, skipEmptyLines:true,
+    complete(results){
+      csvRows = results.data.slice(0,2000);
+      csvIdx=0; batchResults=[];
+      document.getElementById('csv-play-btn').disabled=false;
+      document.getElementById('csv-status').textContent = `Loaded ${csvRows.length} rows. Nhấn PLAY.`;
+      document.getElementById('batch-tbody').innerHTML='';
+      document.getElementById('batch-count').textContent='0 rows';
+    },
+    error(){ document.getElementById('csv-status').textContent='Lỗi đọc file!'; }
+  });
+}
+
+function csvPlay_OLD(){
+  if(csvTimer) clearInterval(csvTimer);
+  if(!csvRows.length) return;
+  document.getElementById('csv-play-btn').disabled=true;
+  csvTimer = setInterval(async()=>{
+    if(csvIdx>=csvRows.length){ csvStop(); return; }
+    const row = csvRows[csvIdx++];
+    const pct = Math.round(csvIdx/csvRows.length*100);
+    document.getElementById('csv-prog-bar').style.width=pct+'%';
+    document.getElementById('csv-prog-txt').textContent=`${csvIdx}/${csvRows.length}`;
+    document.getElementById('csv-status').textContent=`Đang xử lý row ${csvIdx}...`;
+
+    const payload = {
+      amount: parseFloat(row.transaction_amount||row.amount||row.Amount||0),
+      merchantCategory: row.merchant_category||'online',
+      segment: row.segment||'A',
+      transactionHour: parseInt(row.transaction_hour||row.hour||12),
+      accountAge: parseFloat(row.account_age_days||365),
+      timeSinceLastTransaction: 3600,
+      spendingDeviationScore: parseFloat(row.avg_amount_deviation_sigma||1),
+      networkType: row.ip_address_type==='proxy'?'vpn':'wifi',
+      authMethod: row.cvv_match_status==='match'?'pin':'none',
+      deviceType:'mobile',
+    };
+    const res = await callPredict(payload);
+    batchResults.push({res,row});
+    addBatchRow(csvIdx, payload.amount, res, row);
+    updateBatchStats();
+    addToStream(res, payload);
+  }, csvSpeed);
+}
+
+// ─── CSV LOAD & PLAY (FULL FEATURE MAP) ──────────────────────────
+function loadCSVBatch(input){
+  const file = input.files[0]; if(!file)return;
+  document.getElementById('csv-status').textContent = 'Đang đọc file...';
+  Papa.parse(file,{
+    header:true, skipEmptyLines:true,
+    complete(results){
+      csvRows = results.data.slice(0, 5000);
+      csvIdx=0; batchResults=[];
+      document.getElementById('csv-play-btn').disabled=false;
+
+      // Hiển thị columns tìm thấy
+      const cols = Object.keys(csvRows[0]||{});
+      document.getElementById('csv-status').textContent =
+        `✅ Loaded ${csvRows.length} rows · ${cols.length} cols. Nhấn PLAY.`;
+      document.getElementById('batch-tbody').innerHTML='';
+      document.getElementById('batch-count').textContent='0 rows';
+
+      // Preview columns
+      console.log('CSV columns:', cols);
+    },
+    error(){ document.getElementById('csv-status').textContent='❌ Lỗi đọc file!'; }
+  });
+}
+
+// Map 1 CSV row → TransactionRequest đầy đủ 29/30 features
+function rowToPayload(row){
+  const g = (keys, def='') => {
+    for(const k of keys){ if(row[k]!==undefined && row[k]!=='') return row[k]; }
+    return def;
+  };
+  const gf = (keys, def=0) => parseFloat(g(keys, def)) || def;
+  const gi = (keys, def=0) => parseInt(g(keys, def))   || def;
+
+  // Tính bin từ amount nếu CSV không có sẵn
+  const amt = gf(['transaction_amount','amount','Amount','tx_amount']);
+  // amt từ CSV là USD (vd: 263.57 USD) → bin theo ngưỡng USD
+  const amtBin = amt < 50 ? 'low' : amt < 500 ? 'medium' : amt < 5000 ? 'high' : 'very_high';
+
+  // Tính geo_velocity_bin nếu không có
+  const geoKmh = gf(['geo_velocity_kmh','geo_velocity','velocity_kmh']);
+  const geoVBin = geoKmh < 100 ? 'normal' : geoKmh < 300 ? 'fast' : geoKmh < 700 ? 'very_fast' : 'extreme';
+
+  // Tính geo_distance_bin nếu không có
+  const geoKm = gf(['geo_distance_km','geo_distance','distance_km']);
+  const geoDbin = geoKm < 50 ? 'local' : geoKm < 300 ? 'regional' : geoKm < 2000 ? 'national' : 'international';
+
+  // Tính session_duration_bin
+  const sessSec = gf(['session_duration_sec','session_duration','session_sec'], 300);
+  const sessBin = sessSec < 60 ? 'very_short' : sessSec < 300 ? 'short' : sessSec < 900 ? 'medium' : 'long';
+
+  // Tính time_of_transaction từ hour
+  const hour = gi(['transaction_hour','hour','tx_hour'], 12);
+  const timeOfDay = hour>=5&&hour<12?'morning':hour>=12&&hour<17?'afternoon':hour>=17&&hour<21?'evening':hour>=21?'night':'late_night';
+
+  return {
+    // Numeric
+    amount:                        amt,
+    spendingDeviationScore:        gf(['avg_amount_deviation_sigma','spending_deviation','deviation_score'], 1.0),
+    geoVelocityKmh:                geoKmh,
+    geoDistanceKm:                 geoKm,
+    sessionDurationSec:            sessSec,
+    cardsOnDevice30d:              gi(['cards_on_device_30d','cards_on_device'], 1),
+    failedAttemptsBeforeSuccess:   gi(['failed_attempts_before_success','failed_attempts'], 0),
+    accountAge:                    gi(['account_age_days','account_age'], 365),
+    chargebackHistoryCount:        gi(['chargeback_history_count','chargeback_count'], 0),
+    // Categorical — tên column CHÍNH XÁC của dataset CreditTransAct
+    // (cũng hỗ trợ alias để tương thích CSV khác)
+    merchantCategory:              g(['merchant_category','merchant_cat','category'], 'grocery'),
+    merchantRiskScore:             g(['merchant_risk_score','merchant_risk','risk_score'], 'low_risk'),
+    merchantCategoryVsHistory:     g(['merchant_category_vs_history','merchant_vs_history'], 'frequent_category'),
+    geoVelocityBin:                g(['geo_velocity_bin','velocity_bin'], geoVBin),
+    geoDistanceBin:                g(['geo_distance_bin','distance_bin'], geoDbin),
+    merchantLocation:              g(['merchant_location','location'], 'home_city'),
+    countryConsistency:            g(['country_consistency','country'], 'same_country'),
+    ipAddressType:                 g(['ip_address_type','ip_type','ip'], 'residential'),
+    deviceFingerPrintMatch:        g(['device_fingerprint_match','device_fingerprint','fingerprint'], 'known_device'),
+    sessionDurationBin:            g(['session_duration_bin','session_bin'], sessBin),
+    networkCarrierType:            g(['network_carrier_type','network_carrier','network'], 'wifi'),
+    cvvMatchStatus:                g(['cvv_match_status','cvv_status','cvv'], 'cvv2_match'),
+    threeDsAuthResult:             g(['three_ds_auth_result','3ds_result','three_ds_result','3ds'], 'frictionless_pass'),
+    tokenizationUsed:              g(['tokenization_used','tokenization','token'], 'emv_chip_token'),
+    transactionVelocity1h:         g(['transaction_velocity_1h','velocity_1h','velocity'], 'within_normal'),
+    timeOfTransaction:             g(['time_of_transaction','time_of_tx','time_period'], timeOfDay),
+    accountCredentialChangeRecency:g(['account_credential_change_recency','credential_change','cred_change'], 'no_recent_change'),
+    cardPresentCnp:                g(['card_present_cnp','card_present','card_type'], 'card_present_chip'),
+    orderShippingSpeed:            g(['order_shipping_speed','shipping_speed','shipping'], 'standard'),
+    segment:                       g(['segment','customer_segment','seg'], 'A_established'),
+    customerType:                  g(['customer_type','cust_type'], 'customer_based'),
+    // Extra info (không vào model nhưng dùng để so sánh kết quả)
+    _isfraud:   g(['is_fraud','fraud','label'], ''),
+    _fraudtype: g(['fraud_type','fraudType','fraud_category'], '')
+  };
+}
+
+function csvPlay(){
+  if(csvTimer) clearInterval(csvTimer);
+  if(!csvRows.length) return;
+  document.getElementById('csv-play-btn').disabled=true;
+
+  csvTimer = setInterval(async()=>{
+    if(csvIdx>=csvRows.length){ csvStop(); return; }
+    const row    = csvRows[csvIdx++];
+    const pct    = Math.round(csvIdx/csvRows.length*100);
+    document.getElementById('csv-prog-bar').style.width=pct+'%';
+    document.getElementById('csv-prog-txt').textContent=`${csvIdx}/${csvRows.length}`;
+    document.getElementById('csv-status').textContent=`Đang xử lý row ${csvIdx}/${csvRows.length}...`;
+
+    const payload = rowToPayload(row);
+    const res     = await callPredict(payload);
+
+    // Nếu CSV có nhãn thật → so sánh
+    const realFraud = payload._isfraud==='1'||payload._isfraud==='true'||payload._isfraud===true;
+    const correct   = (res.is_fraud===realFraud);
+
+    batchResults.push({res, row, payload, realFraud, correct});
+    addBatchRow(csvIdx, payload.amount, res, payload, realFraud, correct);
+    updateBatchStats();
+    addToStream(res, payload);
+  }, csvSpeed);
+}
+
+function csvStop(){
+  if(csvTimer){ clearInterval(csvTimer); csvTimer=null; }
+  document.getElementById('csv-play-btn').disabled=false;
+  document.getElementById('csv-status').textContent='⏹ Dừng. Nhấn PLAY để tiếp tục.';
+}
+
+function addBatchRow(idx, amount, res, payload, realFraud, correct){
+  const tbody = document.getElementById('batch-tbody');
+  const tr = document.createElement('tr');
+  tr.className = res.is_fraud?'fraud-row':'';
+  tr.classList.add('new-row');
+  // Cột ACTUAL: hiện nhãn thật nếu CSV có is_fraud
+  const hasLabel = payload._isfraud !== '';
+  const actualCol = hasLabel
+    ? `<td style="color:${realFraud?'var(--danger)':'var(--ok)'};font-size:10px;">${realFraud?'🚨':'✅'} ${realFraud?'FRAUD':'SAFE'}</td>`
+    : `<td style="color:var(--muted);font-size:10px;">—</td>`;
+  const matchCol = hasLabel
+    ? `<td style="color:${correct?'var(--ok)':'var(--danger)'};font-size:11px;font-weight:700;">${correct?'✓':'✗'}</td>`
+    : `<td>—</td>`;
+
+  // Guard: chuẩn hoá các field có thể undefined/NaN
+  const _mlp  = (typeof res.mlp_score==='number'&&isFinite(res.mlp_score)) ? res.mlp_score : 0;
+  const _mse  = (typeof res.autoencoder_mse==='number'&&isFinite(res.autoencoder_mse)) ? res.autoencoder_mse : 0;
+  const _risk = (res.risk_level&&res.risk_level!=='undefined') ? res.risk_level : (res.is_fraud?'HIGH':'LOW');
+  const _sim  = res.transaction_id&&res.transaction_id.startsWith('SIM-');
+
+  tr.innerHTML = `
+    <td style="color:var(--muted)">${idx}${_sim?'<span title="Simulated" style="color:var(--warn);font-size:9px;margin-left:3px">~</span>':''}</td>
+    <td style="color:var(--text)">${(amount>10000?Math.round(amount):Math.round(amount*25000)).toLocaleString('vi-VN')}₫</td>
+    <td style="color:${_mlp>0.5?'var(--danger)':'var(--accent)'}">${(_mlp*100).toFixed(1)}%</td>
+    <td style="color:${_mse>(window.AE_THRESHOLD||0.077)?'var(--danger)':'var(--purple)'}">${_mse.toFixed(5)}</td>
+    <td style="color:var(--warn);font-size:10px;">${res.fraud_type||'Normal'}</td>
+    <td><span class="risk-badge risk-${_risk}" style="font-size:9px;padding:2px 7px;">${_risk}</span></td>
+    <td style="color:${res.is_fraud?'var(--danger)':'var(--ok)'};">${res.is_fraud?'🚨 FRAUD':'✅ SAFE'}</td>
+    ${actualCol}
+    ${matchCol}
+  `;
+  tbody.insertBefore(tr, tbody.firstChild);
+  if(tbody.children.length>500) tbody.removeChild(tbody.lastChild);
+  document.getElementById('batch-count').textContent = tbody.children.length+' rows';
+}
+
+function updateBatchStats(){
+  const total   = batchResults.length;
+  const fraud   = batchResults.filter(r=>r.res.is_fraud).length;
+  const avgMse  = batchResults.reduce((s,r)=>s+(r.res.autoencoder_mse||0),0)/(total||1);
+  const labeled = batchResults.filter(r=>r.payload._isfraud!=='');
+  const correct = labeled.filter(r=>r.correct).length;
+  document.getElementById('b-processed').textContent = total;
+  document.getElementById('b-fraud').textContent     = fraud;
+  document.getElementById('b-rate').textContent      = total?(fraud/total*100).toFixed(2)+'%':'—';
+  document.getElementById('b-mse').textContent       = total?avgMse.toFixed(5):'—';
+  // Accuracy nếu có nhãn thật
+  const accEl = document.getElementById('b-accuracy');
+  if(accEl) accEl.textContent = labeled.length?(correct/labeled.length*100).toFixed(1)+'%':'—';
+}
+
+// ─── STREAM ───────────────────────────────────────────────────────
+const NAMES=['Nguyễn Văn A','Trần Thị B','Lê Minh C','Phạm Quốc D','Hoàng Lan E','Đặng Thu F','Vũ Hải G'];
+const LOCS=['Hồ Chí Minh','Hà Nội','Đà Nẵng','Cần Thơ','Nha Trang'];
+const MERCH=['grocery','online','entertainment','travel'];
+
+function startAutoStream(){ streamInterval=setInterval(genAutoTx,2800); }
+function toggleStream(){
+  streamPaused=!streamPaused;
+  const btn=document.getElementById('stream-pause-btn');
+  if(streamPaused){ clearInterval(streamInterval); streamInterval=null; btn.textContent='▶ RESUME'; }
+  else { streamInterval=setInterval(genAutoTx,2800); btn.textContent='⏸ PAUSE'; }
+}
+
+async function genAutoTx(){
+  const isFr = Math.random()<0.12;
+  const payload = {
+    amount: isFr?Math.floor(Math.random()*90+10)*1000000:Math.floor(Math.random()*4900+100)*1000,
+    merchantCategory: isFr?'crypto':MERCH[Math.floor(Math.random()*MERCH.length)],
+    networkType: isFr?(Math.random()>0.5?'tor':'vpn'):'wifi',
+    authMethod: isFr?'none':'biometric',
+    transactionHour: isFr?Math.floor(Math.random()*4):Math.floor(Math.random()*14+8),
+    deviceType:'mobile', segment: isFr?'D':'A',
+    accountAge:365, timeSinceLastTransaction:3600, spendingDeviationScore:isFr?3.5:1.0,
+    _name: NAMES[Math.floor(Math.random()*NAMES.length)],
+    _location: isFr?'Nigeria (bất thường)':LOCS[Math.floor(Math.random()*LOCS.length)]
+  };
+  const res = await callPredict(payload);
+  addToStream(res, payload);
+}
+
+function addToStream(res, payload){
+  allTx.unshift({res,payload});
+  mlpHistory.push(res.mlp_score||0);
+  mseHistory.push(res.autoencoder_mse||0);
+  streamChartData.push({fraud:res.is_fraud,score:Math.round((res.mlp_score||0)*100)});
+  if(streamChartData.length>20) streamChartData.shift();
+
+  const total = allTx.length;
+  const fraud = allTx.filter(t=>t.res.is_fraud).length;
+  const normal = total-fraud;
+  document.getElementById('s-total').textContent=total.toLocaleString();
+  document.getElementById('s-normal').textContent=normal.toLocaleString();
+  document.getElementById('s-fraud').textContent=fraud.toLocaleString();
+  document.getElementById('s-normal-pct').textContent=total?(normal/total*100).toFixed(1)+'%':'—';
+  document.getElementById('s-fraud-pct').textContent=total?(fraud/total*100).toFixed(1)+'%':'—';
+  const avgMlp=mlpHistory.slice(-20).reduce((a,b)=>a+b,0)/Math.min(mlpHistory.length,20);
+  const avgMse=mseHistory.slice(-20).reduce((a,b)=>a+b,0)/Math.min(mseHistory.length,20);
+  document.getElementById('s-mlp').textContent=(avgMlp*100).toFixed(1)+'%';
+  document.getElementById('s-mse').textContent=avgMse.toFixed(4);
+  document.getElementById('s-tps').textContent=(Math.random()*6+2).toFixed(1);
+  document.getElementById('stream-total').textContent=total+' records';
+
+  // Stream table row
+  const tbody = document.getElementById('stream-tbody');
+  const now = new Date().toLocaleTimeString('vi-VN');
+  const tr = document.createElement('tr');
+  tr.className=(res.is_fraud?'fraud-row':'safe-row')+' new-in';
+  tr.style.cursor='pointer';
+  tr.innerHTML=`
+    <td style="color:var(--muted);font-size:10px;">${res.transaction_id?.slice(-8)||'—'}</td>
+    <td style="color:var(--text)">${((payload.amount||0)>10000?Math.round(payload.amount||0):Math.round((payload.amount||0)*25000)).toLocaleString('vi-VN')}₫</td>
+    <td style="color:${(res.mlp_score||0)>0.5?'var(--danger)':'var(--accent)'}">${(isFinite(res.mlp_score||0)?((res.mlp_score||0)*100):0).toFixed(1)}%</td>
+    <td style="color:${(res.autoencoder_mse||0)>0.025?'var(--danger)':'var(--purple)'}">${(res.autoencoder_mse||0).toFixed(5)}</td>
+    <td style="color:var(--warn)">${res.fraud_type||'Normal'}</td>
+    <td><span class="risk-badge risk-${res.risk_level||( res.is_fraud?'HIGH':'LOW')}" style="font-size:9px;padding:2px 7px;">${res.risk_level||(res.is_fraud?'HIGH':'LOW')}</span></td>
+    <td style="color:${res.is_fraud?'var(--danger)':'var(--ok)'};">${res.is_fraud?'🚨 FRAUD':'✅ SAFE'}</td>
+    <td style="color:var(--muted)">${now}</td>
+  `;
+  // Click → show detail panel
+  tr.addEventListener('click', () => {
+    // Highlight selected row
+    document.querySelectorAll('#stream-tbody tr').forEach(r=>r.style.outline='');
+    tr.style.outline = '1px solid '+(res.is_fraud?'var(--danger)':'var(--accent)');
+    showTxDetail(res, payload, now);
+  });
+  tbody.insertBefore(tr,tbody.firstChild);
+  if(tbody.children.length>500) tbody.removeChild(tbody.lastChild);
+
+  // Auto-update detail panel with latest tx (only if nothing selected)
+  if(!window._txDetailLocked) showTxDetail(res, payload, now);
+
+  // Chart
+  updateStreamChart();
+}
+
+function updateStreamChart(){
+  const el=document.getElementById('stream-chart');
+  el.innerHTML='';
+  streamChartData.forEach(d=>{
+    const bar=document.createElement('div');
+    bar.className='bar '+(d.fraud?'risk':'safe');
+    bar.style.height=Math.max(5,d.score)+'%';
+    el.appendChild(bar);
+  });
+}
+
+// ─── POPUP ───────────────────────────────────────────────────────
+function openPopup(type){
+  let filtered=allTx;
+  const titles={all:'📊 TẤT CẢ GIAO DỊCH',normal:'✅ GIAO DỊCH BÌNH THƯỜNG',fraud:'🚨 GIAN LẬN'};
+  if(type==='normal') filtered=allTx.filter(t=>!t.res.is_fraud);
+  if(type==='fraud')  filtered=allTx.filter(t=>t.res.is_fraud);
+  document.getElementById('popup-title').textContent=titles[type];
+  const total=allTx.length, fraud=allTx.filter(t=>t.res.is_fraud).length, normal=total-fraud;
+  const circ=226, fr=total?fraud/total:0, nr=total?normal/total:0;
+  document.getElementById('popup-donut-n').style.strokeDashoffset=circ*(1-nr);
+  document.getElementById('popup-donut-f').style.strokeDashoffset=circ*(1-fr);
+  document.getElementById('popup-donut-f').style.strokeDasharray=`${circ*fr} ${circ}`;
+  document.getElementById('popup-total').textContent=total;
+  document.getElementById('popup-n').textContent=normal;
+  document.getElementById('popup-f').textContent=fraud;
+  document.getElementById('popup-r').textContent=total?(fraud/total*100).toFixed(1)+'%':'0%';
+  const list=document.getElementById('popup-list');
+  list.innerHTML='';
+  filtered.slice(0,60).forEach(t=>{
+    const cls=t.res.is_fraud?'fraud':'safe';
+    const div=document.createElement('div');
+    div.className=`popup-tx ${cls}`;
+    div.innerHTML=`<div class="dot ${cls}"></div>
+      <div><div style="font-weight:700">${t.payload._name||'TX'}</div>
+      <div style="color:var(--muted);font-size:10px;">${t.payload._location||t.payload.merchantCategory}</div></div>
+      <div style="font-weight:700;color:${t.res.is_fraud?'var(--danger)':'var(--ok)'}">${Math.round(t.payload.amount||0).toLocaleString('vi-VN')}₫</div>
+      <div class="risk-badge risk-${t.res.risk_level||(t.res.is_fraud?'HIGH':'LOW')}" style="font-size:9px;padding:2px 7px;">${t.res.risk_level||(t.res.is_fraud?'HIGH':'LOW')}</div>`;
+    list.appendChild(div);
+  });
+  if(!filtered.length) list.innerHTML='<div style="text-align:center;color:var(--muted);padding:20px;font-family:var(--mono);font-size:12px;">Chưa có dữ liệu</div>';
+  document.getElementById('popup').classList.add('show');
+}
+function closePopup(){ document.getElementById('popup').classList.remove('show'); }
+
+// ─── TX DETAIL PANEL ─────────────────────────────────────────────
+window._txDetailLocked = false;
+
+function showTxDetail(res, payload, timeStr) {
+  document.getElementById('tx-detail-empty').style.display='none';
+  document.getElementById('tx-detail-content').style.display='block';
+  document.getElementById('tx-detail-hint').textContent = timeStr||'';
+
+  const verdict = document.getElementById('tx-detail-verdict');
+  verdict.style.background = res.is_fraud?'rgba(255,59,92,0.08)':'rgba(0,230,118,0.06)';
+  verdict.style.border = '1px solid '+(res.is_fraud?'rgba(255,59,92,0.3)':'rgba(0,230,118,0.2)');
+  document.getElementById('tx-dv-icon').textContent = res.is_fraud?'🚨':'✅';
+  const dvMain = document.getElementById('tx-dv-main');
+  dvMain.textContent = res.is_fraud?'NGHI NGỜ GIAN LẬN':'GIAO DỊCH BÌNH THƯỜNG';
+  dvMain.style.color = res.is_fraud?'var(--danger)':'var(--ok)';
+  document.getElementById('tx-dv-id').textContent = 'ID: '+(res.transaction_id||'—');
+  const rl = (res.risk_level&&res.risk_level!=='undefined')?res.risk_level:(res.is_fraud?'HIGH':'LOW');
+  const riskEl = document.getElementById('tx-dv-risk');
+  riskEl.textContent=rl; riskEl.className='risk-badge risk-'+rl;
+  riskEl.style.fontSize='9px'; riskEl.style.padding='2px 8px';
+
+  const score=Math.round((res.mlp_score||0)*100);
+  document.getElementById('ring-score').textContent=score;
+  const arc=document.getElementById('ring-arc');
+  arc.style.strokeDashoffset=264-(264*score/100);
+  arc.style.stroke=res.is_fraud?'var(--danger)':score>30?'var(--warn)':'var(--ok)';
+
+  const mlpPct=score;
+  document.getElementById('r-mlp').textContent=mlpPct+'%';
+  document.getElementById('r-mlp').style.color=mlpPct>50?'var(--danger)':'var(--accent)';
+  const mlpBar=document.getElementById('r-mlp-bar');
+  mlpBar.style.width=mlpPct+'%';
+  mlpBar.style.background=mlpPct>50?'var(--danger)':'var(--accent)';
+
+  const mse=res.autoencoder_mse||0;
+  const msePct=Math.min(Math.round(mse/0.12*100),100);
+  document.getElementById('r-mse').textContent=mse.toFixed(5);
+  document.getElementById('r-mse').style.color=mse>(window.AE_THRESHOLD||0.077)?'var(--danger)':'var(--purple)';
+  const mseBar=document.getElementById('r-mse-bar');
+  mseBar.style.width=msePct+'%';
+  mseBar.style.background=mse>(window.AE_THRESHOLD||0.077)?'var(--danger)':'var(--purple)';
+
+  const amt=payload.amount||0;
+  document.getElementById('tx-d-amount').textContent=(amt>10000?Math.round(amt):Math.round(amt*25000)).toLocaleString('vi-VN')+'₫';
+  document.getElementById('r-type').textContent=res.fraud_type||'Normal';
+  document.getElementById('r-type').style.color=res.is_fraud?'var(--warn)':'var(--ok)';
+  document.getElementById('tx-d-merchant').textContent=payload.merchantCategory||'—';
+  document.getElementById('tx-d-hour').textContent=(payload.transactionHour!==undefined?payload.transactionHour+'h':'—');
+  document.getElementById('tx-d-network').textContent=payload.networkType||payload.networkCarrierType||'—';
+  document.getElementById('tx-d-auth').textContent=payload.authMethod||'—';
+  document.getElementById('tx-d-segment').textContent=payload.segment||'—';
+  document.getElementById('tx-d-ms').textContent=(res.processing_ms||0)+'ms';
+
+  const sigsEl=document.getElementById('tx-d-signals');
+  sigsEl.innerHTML='';
+  const reasons=res.reasons||[];
+  if(!reasons.length) reasons.push('Giao dịch bình thường');
+  reasons.forEach(r=>{
+    sigsEl.innerHTML+=`<span class="signal-tag ${res.is_fraud?'signal-warn':'signal-ok'}" style="font-size:9px;padding:3px 8px;">${r}</span>`;
+  });
+
+  window._txDetailLocked = true;
+}
+
+// ─── UTILS ───────────────────────────────────────────────────────
+function sleep(ms){ return new Promise(r=>setTimeout(r,ms)); }
+</script>
+</body>
+</html>
